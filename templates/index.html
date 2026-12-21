@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Availability Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header>
+            <h1>👥 Team Availability Tracker</h1>
+            <p>Check who's available in your team</p>
+        </header>
+
+        <div class="summary">
+            <h2>Available Members</h2>
+            <p><span id="availableCount">0</span> / <span id="totalCount">0</span></p>
+        </div>
+
+        <div id="message" role="status"></div>
+
+        <div id="membersContainer" class="members-grid">
+            <p>Loading team members...</p>
+        </div>
+
+    </div>
+
+    <script>
+
+        async function loadMembers() {
+
+            const container = document.getElementById("membersContainer");
+
+            try {
+
+                const response = await fetch("/members");
+
+                if (!response.ok) {
+                    throw new Error("Unable to load team members.");
+                }
+
+                const members = await response.json();
+
+                displayMembers(members);
+
+            } catch (error) {
+
+                container.textContent = error.message;
+
+            }
+        }
+
+
+        function displayMembers(members) {
+
+            const container = document.getElementById("membersContainer");
+
+            container.innerHTML = "";
+
+            let availableCount = 0;
+
+            members.forEach(member => {
+
+                if (member.available) {
+                    availableCount++;
+                }
+
+                const card = document.createElement("div");
+
+                card.className = member.available
+                    ? "member-card available"
+                    : "member-card unavailable";
+
+                const name = document.createElement("h3");
+                name.textContent = member.name;
+
+                const role = document.createElement("p");
+                role.textContent = member.role;
+
+                const status = document.createElement("p");
+                status.className = "status";
+                status.textContent = member.available
+                    ? "Available"
+                    : "Unavailable";
+
+                const button = document.createElement("button");
+
+                button.textContent = member.available
+                    ? "Mark Unavailable"
+                    : "Mark Available";
+
+                button.disabled = false;
+
+                button.addEventListener("click", () => {
+                    updateAvailability(member.id, !Boolean(member.available), button);
+                });
+
+                card.appendChild(name);
+                card.appendChild(role);
+                card.appendChild(status);
+                card.appendChild(button);
+
+                container.appendChild(card);
+
+            });
+
+            document.getElementById("availableCount").textContent =
+                availableCount;
+
+            document.getElementById("totalCount").textContent =
+                members.length;
+        }
+
+
+        async function updateAvailability(id, newStatus, button) {
+
+            const message = document.getElementById("message");
+
+            button.disabled = true;
+            message.textContent = "Updating availability...";
+
+            try {
+
+                const response = await fetch(`/members/${id}`, {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        available: newStatus
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Update failed.");
+                }
+
+                message.textContent = "Availability updated successfully!";
+
+                await loadMembers();
+
+            } catch (error) {
+
+                message.textContent =
+                    error.message + " Your card was not changed.";
+
+                button.disabled = false;
+
+            }
+        }
+
+
+        loadMembers();
+
+    </script>
+
+</body>
+</html>
